@@ -68,10 +68,16 @@ namespace GenericDeepL
             var iconStream = Application.GetResourceStream(
                 new Uri("pack://application:,,,/assets/icon/GenericDeepL.ico"))?.Stream;
 
+            // トレイは小アイコンのサイズ（表示倍率 100% で 16px、150% で 24px など）で表示される。
+            // サイズを指定しないと大アイコン（32px 以上）が選ばれて Windows に縮小されるため、
+            // .ico に用意したその倍率用の絵が使われるよう、小アイコンのサイズを明示して読み込む。
+            var smallIconSize = new System.Drawing.Size(
+                GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON));
+
             _taskbarIcon = new TaskbarIcon
             {
                 Icon = iconStream != null
-                    ? new System.Drawing.Icon(iconStream)
+                    ? new System.Drawing.Icon(iconStream, smallIconSize)
                     : System.Drawing.SystemIcons.Application,
                 Visibility = Visibility.Visible
             };
@@ -579,6 +585,12 @@ namespace GenericDeepL
 
             Marshal.StructureToPtr(mmi, lParam, true);
         }
+
+        private const int SM_CXSMICON = 49;
+        private const int SM_CYSMICON = 50;
+
+        [DllImport("user32.dll")]
+        private static extern int GetSystemMetrics(int nIndex);
 
         [DllImport("user32.dll")]
         private static extern IntPtr MonitorFromWindow(IntPtr handle, int flags);
