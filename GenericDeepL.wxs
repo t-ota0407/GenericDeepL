@@ -29,8 +29,6 @@
                 Source="$(var.AppBinPath)GenericDeepL.dll" />
           <File Id="Hardcodet.NotifyIcon.Wpf.dll"
                 Source="$(var.AppBinPath)Hardcodet.NotifyIcon.Wpf.dll" />
-          <File Id="Newtonsoft.Json.dll"
-                Source="$(var.AppBinPath)Newtonsoft.Json.dll" />
           <File Id="GenericDeepL.runtimeconfig.json"
                 Source="$(var.AppBinPath)GenericDeepL.runtimeconfig.json" />
           <File Id="GenericDeepL.deps.json"

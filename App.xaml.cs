@@ -49,7 +49,7 @@ namespace GenericDeepL
             }
             // スタートアップ無効・レジストリ登録ありで「設定でオフにした」場合は Settings 保存時に Unregister 済みの想定
 
-            var mainWindow = new MainWindow();
+            var mainWindow = new MainWindow(settings);
             mainWindow.Show();
 
             // 2つ目のインスタンスが起動したときに、既存のウィンドウを前面に出すための待ち受け

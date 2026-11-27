@@ -4,10 +4,12 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Unicode;
 using System.Threading;
 using System.Threading.Tasks;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 
 namespace GenericDeepL
 {
@@ -16,6 +18,15 @@ namespace GenericDeepL
 
         /// <summary>1回のAPI呼び出しのタイムアウト。</summary>
         private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(30);
+
+        /// <summary>
+        /// リクエストボディのシリアライズ設定。既定では日本語などの非ASCII文字が \uXXXX に
+        /// エスケープされて送信サイズが約2倍になるため、そのまま出力させる。
+        /// </summary>
+        private static readonly JsonSerializerOptions RequestJsonOptions = new()
+        {
+            Encoder = JavaScriptEncoder.Create(UnicodeRanges.All)
+        };
 
         private readonly Settings _settings;
         private readonly HttpClient _httpClient;
@@ -72,17 +83,17 @@ namespace GenericDeepL
                 var path = Path.Combine(baseDir, "models.json");
                 if (File.Exists(path))
                 {
-                    var root = JObject.Parse(File.ReadAllText(path));
+                    var root = JsonNode.Parse(File.ReadAllText(path));
 
-                    var defaultModel = root["defaultModel"]?.ToString();
+                    var defaultModel = GetString(root?["defaultModel"]);
                     if (!string.IsNullOrWhiteSpace(defaultModel))
                         _defaultModel = defaultModel;
 
-                    if (root["models"] is JArray arr)
+                    if (root?["models"] is JsonArray arr)
                     {
                         foreach (var t in arr)
                         {
-                            var name = t?.ToString();
+                            var name = GetString(t);
                             if (!string.IsNullOrWhiteSpace(name))
                                 models.Add(name);
                         }
@@ -108,16 +119,16 @@ namespace GenericDeepL
         /// <summary>
         /// 設定されたモデル名を、実際に選択可能なモデルへ解決する。
         /// 一覧に無い場合（古い設定を引き継いだ場合など）は既定モデルにフォールバックする。
+        /// 翻訳時だけでなく、設定画面の初期選択にも使う（両者の判定をそろえるため）。
         /// </summary>
-        private static string ResolveModelName(string? modelName)
+        public static string ResolveModelName(string? modelName)
         {
             if (!string.IsNullOrWhiteSpace(modelName))
             {
-                foreach (var model in GetAvailableModels())
-                {
-                    if (string.Equals(model, modelName, StringComparison.OrdinalIgnoreCase))
-                        return model;
-                }
+                var match = GetAvailableModels().FirstOrDefault(
+                    model => string.Equals(model, modelName, StringComparison.OrdinalIgnoreCase));
+                if (match != null)
+                    return match;
             }
             return GetDefaultModel();
         }
@@ -133,27 +144,18 @@ namespace GenericDeepL
         {
             if (string.IsNullOrWhiteSpace(_settings.GoogleApiKey))
             {
-                throw new InvalidOperationException("Google Vertex AI API Key is not set. Please configure it in Settings.");
+                throw new InvalidOperationException("Google Vertex AI の API キーが設定されていません。設定画面で入力してください。");
             }
 
             try
             {
-                // 翻訳先言語を決定
-                string targetLanguage = _settings.TargetLanguage ?? "自動";
-                bool translateToJapanese;
-                if (targetLanguage == "日本語")
+                bool translateToJapanese = _settings.TargetLanguage switch
                 {
-                    translateToJapanese = true;
-                }
-                else if (targetLanguage == "英語")
-                {
-                    translateToJapanese = false;
-                }
-                else
-                {
+                    TargetLanguages.Japanese => true,
+                    TargetLanguages.English => false,
                     // 自動：入力言語を検出して反対の言語に翻訳
-                    translateToJapanese = !IsJapanese(text);
-                }
+                    _ => !IsJapanese(text),
+                };
 
                 // 設定のモデル名を、選択可能な一覧に照らして解決する
                 string actualModelName = ResolveModelName(_settings.ModelName);
@@ -193,7 +195,7 @@ namespace GenericDeepL
                     }
                 };
 
-                var jsonContent = JsonConvert.SerializeObject(requestBody);
+                var jsonContent = JsonSerializer.Serialize(requestBody, RequestJsonOptions);
                 var content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
 
                 // APIを呼び出し
@@ -210,7 +212,7 @@ namespace GenericDeepL
                     // モデルが見つからない場合は設定変更を促すヒントを追加
                     if (IsModelUnavailableError(response.StatusCode, responseContent))
                     {
-                        errorMessage = $"モデル「{actualModelName}」は利用できないか、このリージョンでサポートされていない可能性があります。\n設定画面でモデル名を確認してください。\n\n{errorMessage}";
+                        errorMessage = $"モデル「{actualModelName}」は利用できない可能性があります（提供終了など）。\n設定画面で別のモデルを選んでください。\n\n{errorMessage}";
                     }
 
                     return errorMessage;
@@ -244,22 +246,26 @@ namespace GenericDeepL
             }
         }
 
-        private bool IsModelUnavailableError(System.Net.HttpStatusCode statusCode, string responseContent)
+        private static bool IsModelUnavailableError(System.Net.HttpStatusCode statusCode, string responseContent)
         {
             if (statusCode == System.Net.HttpStatusCode.NotFound)
                 return true;
 
             try
             {
-                var json = JObject.Parse(responseContent);
-                var status = json["error"]?["status"]?.ToString();
-                var message = json["error"]?["message"]?.ToString() ?? "";
+                var error = JsonNode.Parse(responseContent)?["error"];
+                var status = GetString(error?["status"]);
+                var message = GetString(error?["message"]) ?? "";
 
                 if (status == "NOT_FOUND") return true;
                 if (status == "INVALID_ARGUMENT" &&
                     message.IndexOf("model", StringComparison.OrdinalIgnoreCase) >= 0) return true;
             }
-            catch (Exception) { }
+            catch (Exception)
+            {
+                // JSON でない応答（プロキシの HTML エラーページなど）は判定対象外。
+                // 呼び出し側は元のエラー内容をそのまま表示するので、ここでは false を返すだけでよい。
+            }
 
             return false;
         }
@@ -300,8 +306,9 @@ namespace GenericDeepL
                     return "エラー: レスポンスが空です。";
                 }
 
-                var jsonResponse = JObject.Parse(responseContent);
-                var candidates = jsonResponse["candidates"] as JArray;
+                var jsonResponse = JsonNode.Parse(responseContent) as JsonObject
+                    ?? throw new JsonException("応答が JSON オブジェクトではありません。");
+                var candidates = jsonResponse["candidates"] as JsonArray;
 
                 if (candidates == null || candidates.Count == 0)
                 {
@@ -309,36 +316,44 @@ namespace GenericDeepL
                     var error = jsonResponse["error"];
                     if (error != null)
                     {
-                        var errorMessage = error["message"]?.ToString() ?? "不明なエラー";
+                        var errorMessage = GetString(error["message"]) ?? "不明なエラー";
                         return $"APIエラー: {errorMessage}";
                     }
-                    
-                    return $"翻訳に失敗しました。レスポンス: {responseContent.Substring(0, Math.Min(200, responseContent.Length))}";
+
+                    return $"翻訳に失敗しました。レスポンス: {Truncate(responseContent, 200)}";
                 }
 
-                var contentParts = candidates[0]?["content"]?["parts"] as JArray;
+                var contentParts = candidates[0]?["content"]?["parts"] as JsonArray;
                 if (contentParts == null || contentParts.Count == 0)
                 {
-                    return $"翻訳に失敗しました。candidatesは存在しますが、content/partsが見つかりません。レスポンス: {responseContent.Substring(0, Math.Min(200, responseContent.Length))}";
+                    return $"翻訳に失敗しました。candidatesは存在しますが、content/partsが見つかりません。レスポンス: {Truncate(responseContent, 200)}";
                 }
 
-                var translatedText = contentParts[0]?["text"]?.ToString();
+                var translatedText = GetString(contentParts[0]?["text"]);
                 if (string.IsNullOrEmpty(translatedText))
                 {
-                    return $"翻訳に失敗しました。textフィールドが空です。レスポンス: {responseContent.Substring(0, Math.Min(200, responseContent.Length))}";
+                    return $"翻訳に失敗しました。textフィールドが空です。レスポンス: {Truncate(responseContent, 200)}";
                 }
 
                 return translatedText;
             }
             catch (JsonException ex)
             {
-                return $"JSONパースエラー: {ex.Message}\n\nレスポンス: {responseContent.Substring(0, Math.Min(500, responseContent.Length))}";
+                return $"JSONパースエラー: {ex.Message}\n\nレスポンス: {Truncate(responseContent, 500)}";
             }
             catch (Exception ex)
             {
-                return $"レスポンス処理エラー: {ex.Message}\n\nレスポンス: {responseContent.Substring(0, Math.Min(500, responseContent.Length))}";
+                return $"レスポンス処理エラー: {ex.Message}\n\nレスポンス: {Truncate(responseContent, 500)}";
             }
         }
+
+        /// <summary>JSON の文字列値を取り出す。存在しない、または文字列でない場合は null。</summary>
+        private static string? GetString(JsonNode? node) =>
+            node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+        /// <summary>エラー表示用に、長い応答を先頭だけに切り詰める。</summary>
+        private static string Truncate(string text, int maxLength) =>
+            text.Length <= maxLength ? text : text.Substring(0, maxLength);
 
         private bool IsJapanese(string text)
         {

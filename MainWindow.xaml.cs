@@ -4,11 +4,9 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Threading;
 using System.Threading;
 using System.Threading.Tasks;
 using Hardcodet.Wpf.TaskbarNotification;
-using System.Drawing;
 
 namespace GenericDeepL
 {
@@ -43,9 +41,13 @@ namespace GenericDeepL
         private static readonly Duration MinimizeDuration = new Duration(TimeSpan.FromMilliseconds(120));
         private static readonly Duration RestoreDuration = new Duration(TimeSpan.FromMilliseconds(130));
 
-        public MainWindow()
+        /// <param name="settings">
+        /// App が起動時に読み込んだ設定。設定画面・翻訳処理とも同じインスタンスを共有するため、
+        /// 設定画面で保存した内容は次の翻訳から即座に反映される。
+        /// </param>
+        public MainWindow(Settings settings)
         {
-            _settings = Settings.Load();
+            _settings = settings;
             InitializeComponent();
             InitializeTargetLanguageSelection();
             // スタートアップ登録の同期・修復は App.Application_Startup で済んでいるためここでは行わない
@@ -152,10 +154,10 @@ namespace GenericDeepL
         {
             switch (_settings.TargetLanguage)
             {
-                case "英語":
+                case TargetLanguages.English:
                     TargetEnglishButton.IsChecked = true;
                     break;
-                case "日本語":
+                case TargetLanguages.Japanese:
                     TargetJapaneseButton.IsChecked = true;
                     break;
                 default:
@@ -168,11 +170,11 @@ namespace GenericDeepL
         {
             if (_isInitializing) return;
             if (sender == TargetEnglishButton)
-                _settings.TargetLanguage = "英語";
+                _settings.TargetLanguage = TargetLanguages.English;
             else if (sender == TargetJapaneseButton)
-                _settings.TargetLanguage = "日本語";
+                _settings.TargetLanguage = TargetLanguages.Japanese;
             else
-                _settings.TargetLanguage = "自動";
+                _settings.TargetLanguage = TargetLanguages.Auto;
             _settings.Save();
         }
 
@@ -499,12 +501,9 @@ namespace GenericDeepL
 
         private void SettingsMenuItem_Click(object sender, RoutedEventArgs e)
         {
-            var settingsWindow = new SettingsWindow(_settings);
-            if (settingsWindow.ShowDialog() == true)
-            {
-                // 設定が保存されたので、TranslationServiceを再初期化
-                // （実際にはSettingsオブジェクトを共有しているので不要だが、念のため）
-            }
+            // Settings は TranslationService と同じインスタンスを共有しているため、
+            // 保存後に再初期化しなくても次の翻訳から反映される
+            new SettingsWindow(_settings).ShowDialog();
         }
 
         private void ExitMenuItem_Click(object sender, RoutedEventArgs e)
