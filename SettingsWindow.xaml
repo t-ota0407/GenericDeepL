@@ -1,7 +1,9 @@
 <Window x:Class="GenericDeepL.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="設定" Height="480" Width="480"
+        Title="設定" Width="480"
+        SizeToContent="Height"
+        MaxHeight="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Height}"
         WindowStartupLocation="CenterScreen"
         ResizeMode="NoResize"
         WindowStyle="None"
@@ -301,7 +303,8 @@
             </Grid>
         </Border>
 
-        <!-- コンテンツ -->
+        <!-- コンテンツ。ウィンドウの高さは内容に合わせて決まる（SizeToContent）。
+             画面が低く MaxHeight で頭打ちになった場合だけスクロールする -->
         <ScrollViewer Grid.Row="1"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
