@@ -1,9 +1,14 @@
+using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
 
 namespace GenericDeepL
 {
     public partial class SettingsWindow : Window
     {
+        /// <summary>文字サイズの選択肢。</summary>
+        private static readonly int[] TextFontSizeOptions = { 11, 12, 13, 14, 15, 16, 18, 20, 24 };
+
         private readonly Settings _settings;
 
         public SettingsWindow(Settings settings)
@@ -19,6 +24,19 @@ namespace GenericDeepL
             // 保存済みのモデルが一覧に無い場合（古い設定を引き継いだ場合など）は、
             // 翻訳時と同じ規則で既定モデルを選ぶ
             ModelComboBox.SelectedItem = TranslationService.ResolveModelName(_settings.ModelName);
+
+            // 文字サイズ。保存済みの値が選択肢に無い場合（settings.json の手編集など）は、その値も選択肢に加える
+            foreach (var size in TextFontSizeOptions.Append(_settings.TextFontSize).Distinct().OrderBy(s => s))
+            {
+                var item = new ComboBoxItem
+                {
+                    Content = size == Settings.DefaultTextFontSize ? $"{size}（標準）" : size.ToString(),
+                    Tag = size
+                };
+                TextFontSizeComboBox.Items.Add(item);
+                if (size == _settings.TextFontSize)
+                    TextFontSizeComboBox.SelectedItem = item;
+            }
 
             // 送信制御の設定を反映
             ConfirmThresholdTextBox.Text = _settings.ConfirmThresholdLength.ToString();
@@ -78,6 +96,8 @@ namespace GenericDeepL
             _settings.GoogleApiKey = ApiKeyPasswordBox.Password;
             _settings.ConfirmThresholdLength = threshold;
             _settings.ModelName = selectedModel;
+            if (TextFontSizeComboBox.SelectedItem is ComboBoxItem { Tag: int fontSize })
+                _settings.TextFontSize = fontSize;
 
             // スタートアップ設定が変更された場合、レジストリを更新
             bool previousStartupSetting = _settings.RunAtStartup;

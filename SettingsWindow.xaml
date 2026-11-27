@@ -334,6 +334,20 @@
                           Style="{StaticResource ModernComboBoxStyle}"
                           Margin="0,0,0,20"/>
 
+                <!-- 文字サイズ -->
+                <TextBlock Text="文字サイズ"
+                           Style="{StaticResource SectionLabelStyle}"/>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,20">
+                    <ComboBox x:Name="TextFontSizeComboBox"
+                              Style="{StaticResource ModernComboBoxStyle}"
+                              Width="140"/>
+                    <TextBlock Text="原文と翻訳結果の欄に適用されます。"
+                               FontSize="12"
+                               Foreground="#777777"
+                               VerticalAlignment="Center"
+                               Margin="12,0,0,0"/>
+                </StackPanel>
+
                 <!-- プライバシー / 送信制御 -->
                 <TextBlock Text="クリップボードの送信"
                            Style="{StaticResource SectionLabelStyle}"/>

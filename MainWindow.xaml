@@ -109,6 +109,39 @@
             <Setter Property="HorizontalContentAlignment" Value="Left"/>
             <Setter Property="CaretBrush" Value="#0078D4"/>
             <Setter Property="SelectionBrush" Value="#0078D4"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <!-- 既定のテンプレートに、欄が空のときだけ表示するプレースホルダー（Tag の文字列）を重ねたもの。
+                         入力の邪魔にならないよう、文字を打ち始めると自動で消える -->
+                    <ControlTemplate TargetType="TextBox">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                SnapsToDevicePixels="True">
+                            <Grid>
+                                <ScrollViewer x:Name="PART_ContentHost"
+                                              Focusable="False"
+                                              HorizontalScrollBarVisibility="Hidden"
+                                              VerticalScrollBarVisibility="Hidden"/>
+                                <TextBlock x:Name="Placeholder"
+                                           Text="{TemplateBinding Tag}"
+                                           Margin="{TemplateBinding Padding}"
+                                           Padding="2,0"
+                                           FontSize="{TemplateBinding FontSize}"
+                                           Foreground="#9AA0A6"
+                                           TextWrapping="Wrap"
+                                           IsHitTestVisible="False"
+                                           Visibility="Collapsed"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Text" Value="">
+                                <Setter TargetName="Placeholder" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </Window.Resources>
 
@@ -204,7 +237,7 @@
                               HorizontalScrollBarVisibility="Disabled">
                     <TextBox x:Name="OriginalTextBox"
                              Style="{StaticResource PanelTextBoxStyle}"
-                             Text="原文がここに表示されます..."/>
+                             Tag="ここに文章を入力するか、翻訳したい文章を選んで Ctrl+C をすばやく 2 回押してください"/>
                 </ScrollViewer>
 
                 <!-- 翻訳ボタンエリア -->
@@ -341,7 +374,7 @@
                              Style="{StaticResource PanelTextBoxStyle}"
                              IsReadOnly="True"
                              Background="#FAFAFA"
-                             Text="翻訳結果がここに表示されます..."/>
+                             Tag="翻訳結果がここに表示されます"/>
                 </ScrollViewer>
             </Grid>
         </Grid>

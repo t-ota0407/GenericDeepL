@@ -34,6 +34,13 @@ namespace GenericDeepL
         /// <summary>しきい値として設定可能な上限。</summary>
         public const int MaxConfirmThresholdLength = 200000;
 
+        /// <summary>原文・翻訳結果の文字サイズの既定値（WPF の論理ピクセル）。</summary>
+        public const int DefaultTextFontSize = 13;
+        /// <summary>文字サイズとして受け付ける下限。</summary>
+        public const int MinTextFontSize = 10;
+        /// <summary>文字サイズとして受け付ける上限。</summary>
+        public const int MaxTextFontSize = 32;
+
         /// <summary>
         /// APIキーはsettings.jsonに保存せず、DPAPIで暗号化したファイルに保存します。
         /// Debugビルドでは開発用に .env からの「読み込みのみ」行います（書き込みはしません）。
@@ -51,6 +58,9 @@ namespace GenericDeepL
         /// </summary>
         public int ConfirmThresholdLength { get; set; } = DefaultConfirmThresholdLength;
 
+        /// <summary>メイン画面の原文・翻訳結果の欄の文字サイズ。</summary>
+        public int TextFontSize { get; set; } = DefaultTextFontSize;
+
         /// <summary>しきい値を設定可能な範囲に収める。</summary>
         public static int ClampConfirmThresholdLength(int value)
         {
@@ -58,6 +68,10 @@ namespace GenericDeepL
             if (value > MaxConfirmThresholdLength) return MaxConfirmThresholdLength;
             return value;
         }
+
+        /// <summary>文字サイズを受け付ける範囲に収める。</summary>
+        public static int ClampTextFontSize(int value) =>
+            Math.Clamp(value, MinTextFontSize, MaxTextFontSize);
 
         public static Settings Load()
         {
@@ -74,6 +88,7 @@ namespace GenericDeepL
                             loaded.ModelName = TranslationService.GetDefaultModel();
                         // 手編集などで範囲外の値が入っていても安全側に倒す
                         loaded.ConfirmThresholdLength = ClampConfirmThresholdLength(loaded.ConfirmThresholdLength);
+                        loaded.TextFontSize = ClampTextFontSize(loaded.TextFontSize);
                     }
                 }
             }

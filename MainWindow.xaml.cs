@@ -50,6 +50,7 @@ namespace GenericDeepL
             _settings = settings;
             InitializeComponent();
             InitializeTargetLanguageSelection();
+            ApplyTextFontSize();
             // スタートアップ登録の同期・修復は App.Application_Startup で済んでいるためここでは行わない
             _translationService = new TranslationService(_settings);
             _hotKeyHook = new GlobalHotKeyHook();
@@ -499,7 +500,7 @@ namespace GenericDeepL
         private async void TranslateButton_Click(object sender, RoutedEventArgs e)
         {
             var text = OriginalTextBox.Text;
-            if (string.IsNullOrWhiteSpace(text) || text == "原文がここに表示されます...")
+            if (string.IsNullOrWhiteSpace(text))
                 return;
 
             await RunTranslationAsync(text);
@@ -508,8 +509,19 @@ namespace GenericDeepL
         private void SettingsMenuItem_Click(object sender, RoutedEventArgs e)
         {
             // Settings は TranslationService と同じインスタンスを共有しているため、
-            // 保存後に再初期化しなくても次の翻訳から反映される
-            new SettingsWindow(_settings).ShowDialog();
+            // 翻訳に関わる設定は再初期化しなくても次の翻訳から反映される。
+            // 文字サイズは画面の部品に直接設定しているので、保存後に適用し直す
+            if (new SettingsWindow(_settings).ShowDialog() == true)
+            {
+                ApplyTextFontSize();
+            }
+        }
+
+        /// <summary>設定の文字サイズを、原文・翻訳結果の欄に反映する。</summary>
+        private void ApplyTextFontSize()
+        {
+            OriginalTextBox.FontSize = _settings.TextFontSize;
+            TranslationTextBox.FontSize = _settings.TextFontSize;
         }
 
         private void ExitMenuItem_Click(object sender, RoutedEventArgs e)
