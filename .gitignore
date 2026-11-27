@@ -8,3 +8,6 @@ obj/
 # Visual Studio のローカル設定
 .vs/
 *.user
+
+# Claude Code の個人用設定（権限の許可リストなど。共有する設定は .claude/settings.json に置く）
+.claude/settings.local.json
