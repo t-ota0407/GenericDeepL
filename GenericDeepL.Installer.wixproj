@@ -2,7 +2,7 @@
 <Project Sdk="WixToolset.Sdk/6.0.2">
   <PropertyGroup>
     <OutputName>GenericDeepL</OutputName>
-    <AppBinPath Condition=" '$(AppBinPath)' == '' ">$(ProjectDir)..\bin\$(Configuration)\net6.0-windows\</AppBinPath>
+    <AppBinPath Condition=" '$(AppBinPath)' == '' ">$(ProjectDir)..\bin\$(Configuration)\net10.0-windows\</AppBinPath>
     <!-- Pass AppBinPath to WiX preprocessor so $(var.AppBinPath) works in .wxs -->
     <DefineConstants>AppBinPath=$(AppBinPath)</DefineConstants>
     <Cultures>ja-JP</Cultures>

@@ -16,7 +16,7 @@ Write-Host "Building GenericDeepL MSI installer..." -ForegroundColor Green
 $ProjectDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $AppProjectPath = Join-Path $ProjectDir "GenericDeepL.csproj"
 $WixProjectPath = Join-Path $ProjectDir "GenericDeepL.Installer.wixproj"
-$AppBinPath = Join-Path $ProjectDir "bin\$Configuration\net6.0-windows"
+$AppBinPath = Join-Path $ProjectDir "bin\$Configuration\net10.0-windows"
 
 # 0. Clean (optional)
 if ($Clean) {

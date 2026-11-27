@@ -9,12 +9,12 @@
 ### ビルドする PC
 
 - Windows 10 以降
-- .NET 6.0 SDK
+- .NET 10 SDK
 
 ### 実行する PC
 
 - Windows 10 以降
-- **.NET Desktop Runtime (x64)** — [ダウンロード](https://dotnet.microsoft.com/download/dotnet/6.0)
+- **.NET 10 Desktop Runtime (x64)** — [ダウンロード](https://dotnet.microsoft.com/download/dotnet/10.0)
 
 > **MSI に .NET ランタイムは同梱されていません。**
 > `build-msi.ps1` はフレームワーク依存構成（`dotnet publish` に `--self-contained` を付けない）で
@@ -22,8 +22,9 @@
 > インストーラーはランタイムの有無を確認しません。未導入の PC では
 > インストール自体は成功しますが、起動時に .NET のインストールを促すダイアログが出ます。
 >
-> なお `RollForward=Major` を指定しているため、.NET 6.0 が無くても 8.0 以降の
-> .NET Desktop Runtime が入っていれば起動します（6.0 があれば 6.0 が優先されます）。
+> なお `RollForward=Major` を指定しているため、.NET 10 が無くても 11 以降の
+> .NET Desktop Runtime が入っていれば起動します（10 があれば 10 が優先されます）。
+> 一方、.NET 9 以前（6・8 など）しか入っていない PC では起動できません。
 
 ---
 
@@ -50,8 +51,8 @@ MSI のビルドには WiX Toolset 6 が必要ですが、NuGet 経由で自動�
 
 | 成果物 | パス |
 |---|---|
-| 実行ファイル（Debug） | `bin\Debug\net6.0-windows\GenericDeepL.exe` |
-| 実行ファイル（Release） | `bin\Release\net6.0-windows\GenericDeepL.exe` |
+| 実行ファイル（Debug） | `bin\Debug\net10.0-windows\GenericDeepL.exe` |
+| 実行ファイル（Release） | `bin\Release\net10.0-windows\GenericDeepL.exe` |
 | MSI インストーラー | `bin\Release\GenericDeepL.msi` |
 
 ### ビルド前の注意
@@ -72,7 +73,7 @@ MSI でインストールして起動（推奨）:
 exe を直接実行:
 
 ```powershell
-.\bin\Release\net6.0-windows\GenericDeepL.exe
+.\bin\Release\net10.0-windows\GenericDeepL.exe
 ```
 
 Debug ビルドを実行:
@@ -113,7 +114,7 @@ Release では、設定画面で API キーを入力して保存すると DPAPI 
 配布するファイルは `bin\Release\GenericDeepL.msi` のみです。受け取った側は MSI をダブルクリックして
 インストール後、設定画面で各自の API キーを入力してください。
 
-受け取る側の PC に **.NET Desktop Runtime (x64)** が必要です（MSI には同梱されていません）。
+受け取る側の PC に **.NET 10 Desktop Runtime (x64)** が必要です（MSI には同梱されていません）。
 インストーラーは有無を確認しないため、先にランタイムを入れてもらうよう案内してください。
 
 ### バージョンを上げるとき

@@ -116,7 +116,7 @@ namespace GenericDeepL
         /// 自プロセスの実行ファイル（.exe）のフルパスを取得する。取得できない場合は null。
         /// </summary>
         /// <remarks>
-        /// Assembly.GetExecutingAssembly().Location は .NET 6 の apphost 起動では
+        /// Assembly.GetExecutingAssembly().Location は .NET（Core 系）の apphost 起動では
         /// マネージド DLL（GenericDeepL.dll）のパスを返すため使用しない。
         /// Run キーに .dll を登録すると Windows はアプリを起動できない。
         /// </remarks>

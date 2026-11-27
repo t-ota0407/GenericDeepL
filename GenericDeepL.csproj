@@ -2,21 +2,23 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net6.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <ApplicationIcon>assets\icon\GenericDeepL.ico</ApplicationIcon>
     <!-- コード中で使っている `?` 注釈を正規に有効化する（警告 CS8632 の解消）。
          null フロー解析の警告までは有効にしないため既存コードへの影響はない。 -->
     <Nullable>annotations</Nullable>
     <!-- MSI はフレームワーク依存構成で配布しており .NET ランタイムを同梱しない。
-         .NET 6 は EOL のため、6.0 が無く 8.0 以降のみの PC でも起動できるようにロールフォワードを許可する。
-         （6.0 があればそちらが優先され、無い場合のみ利用可能な最も低い上位メジャーが使われる） -->
+         10.0 が無く、より新しいメジャー（11 以降）だけが入っている PC でも起動できるようにロールフォワードを許可する。
+         （10.0 があればそちらが優先され、無い場合のみ利用可能な最も低い上位メジャーが使われる。
+           10.0 より古いランタイムでは起動できない） -->
     <RollForward>Major</RollForward>
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- DPAPI（System.Security.Cryptography.ProtectedData）は .NET 10 の WindowsDesktop
+         フレームワークに含まれるため、パッケージ参照は不要（付けると NU1510 警告になる） -->
     <PackageReference Include="Hardcodet.NotifyIcon.Wpf" Version="1.1.0" />
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="6.0.0" />
   </ItemGroup>
 
   <ItemGroup>

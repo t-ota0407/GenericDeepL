@@ -4,7 +4,7 @@
 
 Windows のシステムトレイに常駐する翻訳ツール。`Ctrl+C` を素早く2回押すとクリップボードの内容を自動翻訳して表示する。Google Vertex AI (Gemini モデル) を使って日英/英日を自動判定して翻訳する。
 
-- **プラットフォーム**: Windows のみ（WPF / .NET 6.0）
+- **プラットフォーム**: Windows のみ（WPF / .NET 10）
 - **翻訳エンジン**: Google Vertex AI (Gemini) — グローバルエンドポイント固定
 - **APIキー保存**: Windows DPAPI で暗号化（Debug/Release 共通）。Debug のみ `.env` からの読み込みにも対応（書き込みはしない）
 - **インストーラー**: WiX Toolset 6 で MSI を生成
