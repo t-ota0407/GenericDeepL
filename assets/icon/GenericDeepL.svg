@@ -1,0 +1,11 @@
+<!-- GenericDeepL アイコン（案A「ダブル C」: Ctrl+C を2回押す操作を表す）の元データ。
+     GenericDeepL.ico（16〜256px）と GenericDeepL_icon_1600.png はこの図形から生成している。
+     色はアプリ画面のアクセントカラー #0078D4 に合わせている。 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#0078D4"/>
+  <!-- 奥の C（残像） -->
+  <path d="M45.2 18.8A13 13 0 1 0 45.2 37.2" fill="none" stroke="#7CC0FF" stroke-width="8" stroke-linecap="round"/>
+  <!-- 手前の C。タイル色の太い線で縁取って、奥の C と重なる部分を切り欠く -->
+  <path d="M37.2 26.8A13 13 0 1 0 37.2 45.2" fill="none" stroke="#0078D4" stroke-width="15" stroke-linecap="round"/>
+  <path d="M37.2 26.8A13 13 0 1 0 37.2 45.2" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>
+</svg>
