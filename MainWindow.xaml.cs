@@ -38,7 +38,7 @@ namespace GenericDeepL
         // 現在適用する角丸半径（最大化時は 0）
         private double _currentCornerRadius = CornerRadiusValue;
         // アニメーションの再生時間（スッと素早く消える/現れるように短めにする）
-        private static readonly Duration MinimizeDuration = new Duration(TimeSpan.FromMilliseconds(120));
+        private static readonly Duration MinimizeDuration = new Duration(TimeSpan.FromMilliseconds(200));
         private static readonly Duration RestoreDuration = new Duration(TimeSpan.FromMilliseconds(130));
 
         /// <param name="settings">
@@ -149,12 +149,29 @@ namespace GenericDeepL
         /// <summary>ウィンドウを表示して前面に出す。2つ目のインスタンス起動時にも呼ばれる。</summary>
         public void ShowWindow()
         {
+            CancelMinimize();
             this.Show();
             this.WindowState = WindowState.Normal;
+            AllowSetForeground();
             this.Activate();
             this.Topmost = true;
             this.Topmost = false;
             this.Focus();
+        }
+
+        /// <summary>
+        /// Windows のフォアグラウンド制限を外し、直後の Activate が確実に効くようにする。
+        /// </summary>
+        /// <remarks>
+        /// 他のアプリを操作中に Activate を呼んでも、直近の入力を受け取ったプロセスでなければ Windows に拒否される。
+        /// その場合でも Topmost の切り替えで見た目だけは最前面に出るため、「手前にあるがアクティブではない」状態になる。
+        /// このとき元のアプリはアクティブなままなので、クリックしても前面に出てこなくなる。
+        /// 何も動かさないマウス入力を自分で送ると直近の入力元とみなされ、この制限を受けなくなる。
+        /// </remarks>
+        private static void AllowSetForeground()
+        {
+            var inputs = new[] { new INPUT { type = INPUT_MOUSE } };
+            SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
         }
 
         private void InitializeTargetLanguageSelection()
@@ -231,14 +248,21 @@ namespace GenericDeepL
             // タスクバーの方向へ収束するように縮小中心を設定する
             UpdateScaleCenter();
 
-            // 出だしから素早く動くように EaseOut にする
-            var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
+            // 展開（EaseOut）をちょうど逆再生した動きになるように EaseIn にする。
+            // EaseOut だと最初の数十ミリ秒でほぼ縮みきってしまい、パッと消えたように見える
+            var easing = new CubicEase { EasingMode = EasingMode.EaseIn };
             var shrinkX = new DoubleAnimation(1.0, CollapsedScale, MinimizeDuration) { EasingFunction = easing };
             var shrinkY = new DoubleAnimation(1.0, CollapsedScale, MinimizeDuration) { EasingFunction = easing };
             var fadeOut = new DoubleAnimation(1.0, 0.0, MinimizeDuration) { EasingFunction = easing };
 
             fadeOut.Completed += (s, args) =>
             {
+                // 途中で CancelMinimize された場合は最小化しない
+                if (!_isMinimizing)
+                {
+                    return;
+                }
+
                 // アニメーション完了後に実際に最小化する
                 this.WindowState = WindowState.Minimized;
                 _isMinimizing = false;
@@ -247,6 +271,30 @@ namespace GenericDeepL
             RootScale.BeginAnimation(ScaleTransform.ScaleXProperty, shrinkX);
             RootScale.BeginAnimation(ScaleTransform.ScaleYProperty, shrinkY);
             this.BeginAnimation(Window.OpacityProperty, fadeOut);
+        }
+
+        /// <summary>
+        /// 最小化アニメーションの途中なら取りやめて、元の表示に戻す。
+        /// 途中でホットキーが押されたときに、表示した直後に最小化されてしまうのを防ぐ。
+        /// </summary>
+        private void CancelMinimize()
+        {
+            if (!_isMinimizing)
+            {
+                return;
+            }
+            _isMinimizing = false;
+
+            RootScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+            RootScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+            this.BeginAnimation(Window.OpacityProperty, null);
+            RestoreShadow();
+        }
+
+        /// <summary>アニメーションのために消していた影を戻す（最大化時は影なしのまま）。</summary>
+        private void RestoreShadow()
+        {
+            WindowShadow.Opacity = this.WindowState == WindowState.Maximized ? 0 : ShadowOpacity;
         }
 
         /// <summary>
@@ -263,7 +311,7 @@ namespace GenericDeepL
             var fadeIn = new DoubleAnimation(0.0, 1.0, RestoreDuration) { EasingFunction = easing };
 
             // 展開アニメーションが終わってからシャドウを戻す
-            fadeIn.Completed += (s, args) => WindowShadow.Opacity = ShadowOpacity;
+            fadeIn.Completed += (s, args) => RestoreShadow();
 
             RootScale.BeginAnimation(ScaleTransform.ScaleXProperty, growX);
             RootScale.BeginAnimation(ScaleTransform.ScaleYProperty, growY);
@@ -271,50 +319,56 @@ namespace GenericDeepL
         }
 
         /// <summary>
-        /// タスクバーの位置を推定し、その方向へ収束するように縮小中心点（ウィンドウ内座標）を設定する。
+        /// ウィンドウがあるモニターのタスクバーの位置を推定し、その方向へ収束するように
+        /// 縮小中心点（ウィンドウ内座標）を設定する。
         /// </summary>
         private void UpdateScaleCenter()
         {
-            double screenW = SystemParameters.PrimaryScreenWidth;
-            double screenH = SystemParameters.PrimaryScreenHeight;
-            var work = SystemParameters.WorkArea;
+            if (!TryGetMonitorInfo(new WindowInteropHelper(this).Handle, out var monitorInfo))
+            {
+                return;
+            }
+
+            RECT work = monitorInfo.rcWork;
+            RECT screen = monitorInfo.rcMonitor;
+            double centerX = (screen.Left + screen.Right) / 2.0;
+            double centerY = (screen.Top + screen.Bottom) / 2.0;
 
             // 作業領域と画面サイズの差からタスクバーのある辺を判定し、画面上の収束先を決める
-            double targetXScreen;
-            double targetYScreen;
-            if (work.Top > 0)
+            Point target;
+            if (work.Top > screen.Top)
             {
                 // 上辺
-                targetXScreen = screenW / 2;
-                targetYScreen = 0;
+                target = new Point(centerX, screen.Top);
             }
-            else if (work.Left > 0)
+            else if (work.Left > screen.Left)
             {
                 // 左辺
-                targetXScreen = 0;
-                targetYScreen = screenH / 2;
+                target = new Point(screen.Left, centerY);
             }
-            else if (work.Right < screenW)
+            else if (work.Right < screen.Right)
             {
                 // 右辺
-                targetXScreen = screenW;
-                targetYScreen = screenH / 2;
+                target = new Point(screen.Right, centerY);
             }
             else
             {
                 // 下辺（既定）
-                targetXScreen = screenW / 2;
-                targetYScreen = screenH;
+                target = new Point(centerX, screen.Bottom);
             }
 
-            // 画面座標からウィンドウ左上を原点とした相対座標へ変換する
-            RootScale.CenterX = targetXScreen - this.Left;
-            RootScale.CenterY = targetYScreen - this.Top;
+            // 画面座標（物理ピクセル）からウィンドウ左上を原点とした相対座標へ変換する
+            var center = this.PointFromScreen(target);
+            RootScale.CenterX = center.X;
+            RootScale.CenterY = center.Y;
         }
 
         private void Window_StateChanged(object sender, EventArgs e)
         {
             var current = this.WindowState;
+            // 最小化から戻ったときだけ、タスクバーから広がる表示アニメーションを再生する
+            // （影はアニメーション完了後に AnimateRestore 内で戻す）
+            bool isRestoring = _previousState == WindowState.Minimized && !_isInitializing && !_isMinimizing;
 
             if (current == WindowState.Maximized)
             {
@@ -325,6 +379,12 @@ namespace GenericDeepL
                 WindowShadow.Opacity = 0;
                 _currentCornerRadius = 0;
                 UpdateContentClip();
+
+                // 最小化アニメーションで透明・極小のままになっているため、最大化へ戻るときも必ず再生する
+                if (isRestoring)
+                {
+                    AnimateRestore();
+                }
             }
             else if (current == WindowState.Normal)
             {
@@ -335,10 +395,8 @@ namespace GenericDeepL
                 _currentCornerRadius = CornerRadiusValue;
                 UpdateContentClip();
 
-                if (_previousState == WindowState.Minimized && !_isInitializing && !_isMinimizing)
+                if (isRestoring)
                 {
-                    // 最小化から戻ったときだけ、タスクバーから広がる表示アニメーションを再生する
-                    // （影はアニメーション完了後に AnimateRestore 内で戻す）
                     AnimateRestore();
                 }
                 else
@@ -580,13 +638,8 @@ namespace GenericDeepL
         {
             var mmi = Marshal.PtrToStructure<MINMAXINFO>(lParam);
 
-            const int MONITOR_DEFAULTTONEAREST = 0x00000002;
-            IntPtr monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-            if (monitor != IntPtr.Zero)
+            if (TryGetMonitorInfo(hwnd, out var monitorInfo))
             {
-                var monitorInfo = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
-                GetMonitorInfo(monitor, ref monitorInfo);
-
                 RECT work = monitorInfo.rcWork;
                 RECT screen = monitorInfo.rcMonitor;
                 mmi.ptMaxPosition.X = Math.Abs(work.Left - screen.Left);
@@ -598,8 +651,20 @@ namespace GenericDeepL
             Marshal.StructureToPtr(mmi, lParam, true);
         }
 
+        /// <summary>
+        /// ウィンドウがあるモニター（画面外なら最も近いモニター）の情報を取得する。
+        /// </summary>
+        private static bool TryGetMonitorInfo(IntPtr hwnd, out MONITORINFO monitorInfo)
+        {
+            monitorInfo = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+            IntPtr monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+            return monitor != IntPtr.Zero && GetMonitorInfo(monitor, ref monitorInfo);
+        }
+
         private const int SM_CXSMICON = 49;
         private const int SM_CYSMICON = 50;
+        private const int MONITOR_DEFAULTTONEAREST = 0x00000002;
+        private const uint INPUT_MOUSE = 0;
 
         [DllImport("user32.dll")]
         private static extern int GetSystemMetrics(int nIndex);
@@ -609,6 +674,9 @@ namespace GenericDeepL
 
         [DllImport("user32.dll")]
         private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
 
         [StructLayout(LayoutKind.Sequential)]
         private struct POINT
@@ -643,6 +711,26 @@ namespace GenericDeepL
             public RECT rcMonitor;
             public RECT rcWork;
             public uint dwFlags;
+        }
+
+        // 本来は MOUSEINPUT / KEYBDINPUT / HARDWAREINPUT の共用体だが、使うのはマウスだけで、
+        // 最大のメンバーも MOUSEINPUT のため、これだけを定義してもサイズは一致する
+        [StructLayout(LayoutKind.Sequential)]
+        private struct INPUT
+        {
+            public uint type;
+            public MOUSEINPUT mi;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MOUSEINPUT
+        {
+            public int dx;
+            public int dy;
+            public uint mouseData;
+            public uint dwFlags;
+            public uint time;
+            public IntPtr dwExtraInfo;
         }
     }
 }
